@@ -3,6 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+  // Set this before the browser restores a previous scroll position.
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  function clearSectionHash() {
+    if (!/^#(top|bottom|download|main|grid|features)$/.test(location.hash)) return;
+    history.replaceState(history.state, "", location.href.split("#")[0]);
+  }
+  clearSectionHash();
+  window.addEventListener("hashchange", function () {
+    if (location.hash === "#bottom") document.getElementById("download").scrollIntoView();
+    clearSectionHash();
+  });
+  window.addEventListener("pageshow", function (event) {
+    if (!event.persisted) window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  });
+</script>
 <title>Daymark, a habit tracker for Mac</title>
 <meta name="description" content="Daymark is a habit tracker for Mac. Every day gets a row, every habit gets a column, and you check off where they meet.">
 <meta name="theme-color" content="#0e5a3c">
@@ -29,7 +45,7 @@
   </div>
 </header>
 
-<main id="main">
+<main id="main" tabindex="-1">
 <div class="hero">
   <section class="wrap hero-table" aria-labelledby="headline">
     <div class="hero-heads" aria-hidden="true"><span>Read</span><span>Walk</span><span>Stretch</span></div>
@@ -42,13 +58,13 @@
     <div class="hero-intro">
       <p>Daymark is a habit tracker for Mac. Days run down, habits run across, and you check off where they meet.<br><small><a href="#download">Not notarized · Installation details</a></small></p>
       <div data-download>
-        <a class="download" href="downloads/1.0/Daymark-1.0-universal.dmg" download>Download for Mac</a>
+        <a class="download" href="downloads/1.0/Daymark-1.0-universal.dmg" download><svg class="mac-icon" viewBox="0 0 20 22" aria-hidden="true" focusable="false" fill="currentColor"><path d="M10.2 5.2C10 2.9 12 .5 14.6.2c.2 2.4-1.9 5-4.4 5ZM18.8 7.8c-3.1 1.9-3 6.4.6 8.1-.5 1.6-1.5 3.3-2.6 4.6-1.9 2.2-3.5.5-5.9.5-2.3 0-3.9 1.8-5.9-.5C2.5 17.6.9 13.4 1.6 9.9c.5-2.6 2.7-4.5 5.3-4.5 1.5 0 2.9 1 3.9 1 1 0 2.6-1.1 4.3-1.1 1.5 0 2.9.9 3.7 2.5Z"/></svg>Download for Mac</a>
       </div>
     </div>
   </section>
 </div>
 
-<section class="stage" id="grid" aria-labelledby="grid-title">
+<section class="stage" id="grid" tabindex="-1" aria-labelledby="grid-title">
   <h2 class="sr" id="grid-title">The month grid and weekly progress</h2>
   <div class="wrap">
     <div data-shot="month">
@@ -64,7 +80,7 @@
   </div>
 </section>
 
-<div id="features">
+<div id="features" tabindex="-1">
   <section class="band band-tint">
     <div class="wrap split">
       <div class="copy">
@@ -110,27 +126,43 @@
   </section>
 </div>
 
-<section class="get" id="download" aria-labelledby="get-title">
+<section class="get" id="download" tabindex="-1" aria-labelledby="get-title">
   <div class="wrap get-table">
     <h2 id="get-title"><span>Start with</span> <span>today.</span></h2>
     <div class="get-action">
       <div data-download>
-        <a class="download" href="downloads/1.0/Daymark-1.0-universal.dmg" download>Download for Mac</a>
+        <a class="download" href="downloads/1.0/Daymark-1.0-universal.dmg" download><svg class="mac-icon" viewBox="0 0 20 22" aria-hidden="true" focusable="false" fill="currentColor"><path d="M10.2 5.2C10 2.9 12 .5 14.6.2c.2 2.4-1.9 5-4.4 5ZM18.8 7.8c-3.1 1.9-3 6.4.6 8.1-.5 1.6-1.5 3.3-2.6 4.6-1.9 2.2-3.5.5-5.9.5-2.3 0-3.9 1.8-5.9-.5C2.5 17.6.9 13.4 1.6 9.9c.5-2.6 2.7-4.5 5.3-4.5 1.5 0 2.9 1 3.9 1 1 0 2.6-1.1 4.3-1.1 1.5 0 2.9.9 3.7 2.5Z"/></svg>Download for Mac</a>
       </div>
-      <p>Daymark 1.0 · Universal DMG · 3 MB<br>macOS 14 or later · Apple silicon and Intel</p>
-      <p>Ad hoc signed. <strong>Not notarized by Apple.</strong> macOS may block the app.</p>
-      <p><a href="downloads/1.0/SHA256SUMS.txt" download>Download SHA256SUMS.txt</a></p>
-      <details>
-        <summary>Verify and install</summary>
-        <p>Save both files in the same folder. In Terminal, open that folder and run</p>
-        <code>shasum -a 256 -c SHA256SUMS.txt</code>
-        <p>Look for “Daymark-1.0-universal.dmg: OK”. Stop if the check fails. A match verifies the file against the checksum. It cannot verify the publisher.</p>
-        <p>SHA-256</p>
-        <code>281d8b696f98fc08d5e92379b7f302f0be06449aaadb99a2f7d67fbb2c7511e9</code>
-        <p>Updating? Quit Daymark and back up your Daymark folder in ~/Library/Application Support first.</p>
-        <p>Open the disk image, drag Daymark to Applications, eject the image and open Daymark from Applications. If macOS blocks it, stop and review the warning. Leave security protections enabled.</p>
-        <p>Tested locally on Apple silicon with macOS 26.6. Intel and macOS 14 runtime tests are pending.</p>
-      </details>
+      <p class="release-meta"><strong>Daymark 1.0</strong> · Universal DMG · 3 MB<br>macOS 14 or later · Apple silicon and Intel</p>
+      <div class="signing">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5m0-9v.5"/></svg>
+        <p><strong>Ad hoc signed. Not notarized by Apple.</strong><br>macOS may block the app.</p>
+      </div>
+      <div class="release-tools">
+        <a href="downloads/1.0/SHA256SUMS.txt" download aria-label="SHA-256 checksum, download SHA256SUMS.txt">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>SHA-256 checksum</a>
+        <button type="button" aria-haspopup="dialog" aria-controls="install-guide" id="show-guide" hidden>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 5Q6 2 2 4v12q4-2 8 1 4-3 8-1V4q-4-2-8 1v12"/></svg>Verify and install</button>
+      </div>
+      <dialog id="install-guide" aria-labelledby="guide-title" open>
+        <header>
+          <h3 id="guide-title" tabindex="-1">Verify and install</h3>
+          <form method="dialog"><button aria-label="Close installation guide"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M5 15 15 5"/></svg></button></form>
+        </header>
+        <div class="guide-body">
+          <h4>1. Verify the download</h4>
+          <p>Save the DMG and SHA256SUMS.txt in the same folder. Open Terminal in that folder and run</p>
+          <code>shasum -a 256 -c SHA256SUMS.txt</code>
+          <p>Look for <samp>Daymark-1.0-universal.dmg: OK</samp>. Stop if the check fails. A match verifies the file against the checksum. It cannot verify the publisher.</p>
+          <p><strong>SHA-256</strong></p>
+          <code>281d8b696f98fc08d5e92379b7f302f0be06449aaadb99a2f7d67fbb2c7511e9</code>
+          <h4>2. Install Daymark</h4>
+          <p>Updating? Quit Daymark and back up <samp>~/Library/Application Support/Daymark/</samp> first.</p>
+          <p>Open the disk image, drag Daymark to Applications, eject the image and open Daymark from Applications.</p>
+          <p><strong>Daymark is ad hoc signed and has not been notarized by Apple.</strong> If macOS blocks it, stop and review the warning. Leave security protections enabled.</p>
+          <p class="tested">Tested locally on Apple silicon with macOS 26.6. Intel and macOS 14 runtime tests are pending.</p>
+        </div>
+      </dialog>
     </div>
   </div>
 </section>

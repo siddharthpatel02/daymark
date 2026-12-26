@@ -7,6 +7,34 @@
   var MARK = '<svg class="mark" viewBox="-1 -1 100 100" width="32" height="32" aria-hidden="true"><defs><linearGradient id="mark-ink" gradientUnits="userSpaceOnUse" x1="18" y1="4" x2="55" y2="94"><stop/><stop offset=".5"/><stop offset="1"/></linearGradient></defs><g fill="url(#mark-ink)"><use href="#daymark-mark"/></g></svg>';
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
+  // Preserve real anchors for no-script browsing and modified clicks.
+  document.querySelectorAll('a[href^="#"]').forEach(function (link) {
+    link.addEventListener("click", function (event) {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      var id = link.getAttribute("href").slice(1), target = $(id);
+      if (!target) return;
+      event.preventDefault();
+      target.focus({ preventScroll: true });
+      if (id === "top") window.scrollTo({ top: 0 });
+      else target.scrollIntoView({ block: "start" });
+    });
+  });
+
+  // Keep the instructions inline if native modal dialogs are unavailable.
+  var guide = $("install-guide"), help = $("show-guide");
+  if (typeof guide.showModal === "function") {
+    guide.removeAttribute("open");
+    help.hidden = false;
+    help.addEventListener("click", function () {
+      guide.showModal();
+      guide.scrollTop = 0;
+      $("guide-title").focus({ preventScroll: true });
+    });
+    guide.addEventListener("close", function () {
+      if (!guide.open && document.activeElement === document.body) help.focus({ preventScroll: true });
+    });
+  }
+
   /* Hero boxes: stop the opening animation once someone uses one. */
   document.querySelectorAll(".hero-boxes input").forEach(function (box) {
     box.addEventListener("change", function () { box.classList.add("used"); });
@@ -47,16 +75,90 @@
   var win = $("window"), panel = $("panel");
   if (win) {
     win.innerHTML = '<div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>' +
-      '<div class="bar">' + MARK + '<span class="title"><select id="pick" aria-label="Sample tracker">' +
-      trackers.map(function (t, i) { return '<option value="' + i + '">' + esc(t.name) + "</option>"; }).join("") +
-      '</select></span><div class="fake" aria-hidden="true"><span>+ Add habit</span></div></div>' +
+      '<div class="bar">' + MARK + '<div class="title">' +
+      '<button type="button" class="tracker-trigger" id="pick" aria-haspopup="menu" aria-controls="tracker-menu" aria-expanded="false"><span class="sr">Sample tracker: </span><span id="tracker-name">' + esc(trackers[current].name) + '</span></button>' +
+      '<div class="tracker-menu" id="tracker-menu" role="menu" aria-label="Sample tracker" hidden>' +
+      trackers.map(function (t, i) {
+        return '<button type="button" role="menuitemradio" tabindex="-1" aria-checked="' + (i === current) + '">' + esc(t.name) + '</button>';
+      }).join("") +
+      '</div></div><div class="fake" aria-hidden="true"><span>+ Add habit</span></div></div>' +
       '<div class="month"><b>December 2026</b><span aria-hidden="true">Today</span></div>' +
       '<div class="body"><div class="scroller" tabindex="0" role="region" aria-label="Sample month grid"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>' +
       '<div class="weekly"><h3>Weekly progress</h3><p>Dec 13 – Dec 19</p><ul class="bars" id="bars"></ul><p>Completed out of scheduled</p></div></div>' +
       '<div class="key"><span><i class="dot"></i>Today</span><span>' + MOON + "Rest day</span><span>–&ensp;Inactive</span></div>";
     $("bars").innerHTML = DAYS.map(function (n) { return '<li><span class="sr"></span><span class="n" aria-hidden="true"></span><i aria-hidden="true"><b></b></i><span class="d" aria-hidden="true">' + n.slice(0, 3) + "</span></li>"; }).join("");
-    $("pick").addEventListener("change", function () { current = +this.value; drawGrid(); drawPanel(); drawBars(); });
+    setupTrackerMenu();
   }
+
+  function setupTrackerMenu() {
+    var trigger = $("pick"), menu = $("tracker-menu"), group = trigger.parentElement;
+    var items = Array.from(menu.children);
+    function open(index) {
+      menu.hidden = false;
+      trigger.setAttribute("aria-expanded", "true");
+      items[index].focus();
+    }
+    function close(restoreFocus) {
+      if (menu.hidden) return;
+      trigger.setAttribute("aria-expanded", "false");
+      menu.hidden = true;
+      if (restoreFocus) trigger.focus({ preventScroll: true });
+    }
+    // Keep a second pointer click from moving focus and reopening the menu.
+    trigger.addEventListener("mousedown", function (event) {
+      if (!menu.hidden) event.preventDefault();
+    });
+    trigger.addEventListener("click", function () {
+      if (menu.hidden) open(current);
+      else close(true);
+    });
+    trigger.addEventListener("keydown", function (event) {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        open(event.key === "ArrowDown" ? 0 : items.length - 1);
+      }
+    });
+    items.forEach(function (item, index) {
+      item.addEventListener("click", function () {
+        current = index;
+        items.forEach(function (button, i) { button.setAttribute("aria-checked", String(i === current)); });
+        $("tracker-name").textContent = trackers[current].name;
+        drawGrid();
+        drawPanel();
+        drawBars();
+        close(true);
+      });
+    });
+    menu.addEventListener("keydown", function (event) {
+      var index = items.indexOf(event.target), n = items.length;
+      switch (event.key) {
+        case "Escape": event.preventDefault(); close(true); return;
+        case "ArrowDown": index = (index + 1) % n; break;
+        case "ArrowUp": index = (index + n - 1) % n; break;
+        case "Home": index = 0; break;
+        case "End": index = n - 1; break;
+        default:
+          // Native button activation handles Enter and Space. Tab exits normally.
+          if (event.key.length !== 1 || !event.key.trim() || event.ctrlKey || event.altKey || event.metaKey) return;
+          for (var step = 1; step <= n; step++) {
+            var next = (index + step) % n;
+            if (trackers[next].name.toLowerCase().startsWith(event.key.toLowerCase())) {
+              index = next;
+              break;
+            }
+          }
+      }
+      event.preventDefault();
+      items[index].focus();
+    });
+    document.addEventListener("pointerdown", function (event) {
+      if (!group.contains(event.target)) close(false);
+    });
+    document.addEventListener("focusin", function (event) {
+      if (!menu.contains(event.target)) close(false);
+    });
+  }
+
   function drawGrid() {
     if (!win || !win.isConnected) return;
     var t = trackers[current], rows = "";
